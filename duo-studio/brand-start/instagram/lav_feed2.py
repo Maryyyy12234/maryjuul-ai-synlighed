@@ -49,11 +49,28 @@ im = cover(src, (.5, .5))
 im = write(im, [((W - 50, 1150), 'AFTEN.', f(900, 170), CREAM, 'ra'), ((60, 110), 'dag-mig sover', hand(70), WINE, 'la'), ((60, 185), 'allerede', hand(70), WINE, 'la')])
 im = mark(im, WINE); save(im, 11, 'aften-noir')
 
-# 12 · SØNDAG (Penny) – originalt DUO-logo på brystet af tee'en
-src = Image.open(os.path.join(LS, 'penny-morgen-seng.png')).convert('RGBA')
-L = logo(WINE, 120).rotate(-4, resample=Image.BICUBIC, expand=True); a = L.split()[3].point(lambda v: v * 88 // 100); L.putalpha(a)
-src.paste(L, (480, 455), L)
-im = cover(src.convert('RGB'), (.5, .5))
+# 12 · SØNDAG (Penny) – de RIGTIGE Penny-udklip (tee + Everywhere Pants) lagt på en tom seng
+import numpy as np
+CUT = os.path.join(R, 'udklip')
+def piece(k, h, rot):
+    c = Image.open(os.path.join(CUT, k + '.png')).convert('RGBA'); c = c.resize((round(c.width * h / c.height), h), Image.LANCZOS)
+    a = np.asarray(c).astype(np.float32); a[..., :3] = a[..., :3] * .96 + np.array([4, 2, -2]); c = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))  # varm morgentone
+    return c.rotate(rot, resample=Image.BICUBIC, expand=True)
+def lay(bg, c, cx, cy):
+    x, y = round(cx - c.width / 2), round(cy - c.height / 2)
+    m = Image.new('L', bg.size, 0); m.paste(c.split()[3], (x + 12, y + 16)); m = m.filter(ImageFilter.GaussianBlur(14)).point(lambda v: v * 60 // 100)
+    bg = Image.composite(Image.new('RGBA', bg.size, (90, 80, 70, 255)), bg, m); bg.alpha_composite(c, (x, y)); return bg
+bed = cover(Image.open(os.path.join(LS, 'seng-tom.png')).convert('RGB'), (.5, .5)); im = bed.copy()
+im = lay(im, piece('penny-everywhere-pants-front', 880, 5), 790, 770)
+im = lay(im, piece('penny-everywhere-tee-front', 560, -8), 400, 560)
+# få tøjet til at ligge I sengen: lagenets folder + lys overføres, lidt mindre mætning, grain over alt
+b = np.asarray(bed.convert('L')).astype(np.float32); hp = b - np.asarray(bed.convert('L').filter(ImageFilter.GaussianBlur(18))).astype(np.float32)
+lo = np.asarray(bed.convert('L').filter(ImageFilter.GaussianBlur(60))).astype(np.float32); light = (lo - lo.mean()) / 255
+a = np.asarray(im.convert('RGB')).astype(np.float32); g = a.mean(axis=2, keepdims=True)
+cloth = (np.abs(a - np.asarray(bed.convert('RGB')).astype(np.float32)).sum(axis=2) > 25)[..., None]
+a2 = g + (a - g) * .82; a2 = a2 + light[..., None] * 70; a2 = a2 * .97
+a = np.where(cloth, a2, a); a = a + np.random.default_rng(3).normal(0, 5, a.shape[:2])[..., None]
+im = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).convert('RGBA')
 im = write(im, [((40, 1140), 'SØNDAG.', f(900, 150), WINE, 'la'), ((60, 50), 'ingen planer. kun det her', hand(64), WINE, 'la')], shadow=False)
 im = mark(im, WINE); save(im, 12, 'soendag-penny')
 
